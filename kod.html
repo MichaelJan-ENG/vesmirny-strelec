@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vesmírný Střelec</title>
+    <style>
+        /* Reset a základní nastavení pro celou obrazovku */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #050510;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Hlavní kontejner hry */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 85vh;
+            max-height: 800px;
+            border: 2px solid #00f3ff;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.3), inset 0 0 20px rgba(0, 243, 255, 0.1);
+            background: radial-gradient(circle at center, #0d1226 0%, #03040a 100%);
+            overflow: hidden;
+        }
+
+        /* Plátno hry */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Horní lišta se skóre a životy */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+            background: linear-gradient(to bottom, rgba(5, 5, 16, 0.8) 0%, rgba(5, 5, 16, 0) 100%);
+        }
+
+        .hud-item {
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.8);
+        }
+
+        #score-display {
+            color: #00f3ff;
+        }
+
+        #lives-display {
+            color: #ff2a85;
+            text-shadow: 0 0 8px rgba(255, 42, 133, 0.8);
+        }
+
+        /* Tlačítko pro ztlumení zvuku */
+        #mute-btn {
+            pointer-events: auto;
+            background: rgba(0, 243, 255, 0.15);
+            border: 1px solid #00f3ff;
+            color: #00f3ff;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        #mute-btn:hover {
+            background: rgba(0, 243, 255, 0.3);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+
+        /* Překryvné obrazovky (Start a Konec hry) */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 16, 0.85);
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 20;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            color: #00f3ff;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 15px;
+            text-shadow: 0 0 15px #00f3ff, 0 0 30px #0088ff;
+        }
+
+        h2 {
+            font-size: 2.5rem;
+            color: #ff2a85;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 15px #ff2a85;
+        }
+
+        p {
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        .final-score {
+            font-size: 1.5rem;
+            color: #ffd700;
+            font-weight: bold;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);
+        }
+
+        /* Herní tlačítka */
+        .btn {
+            background: linear-gradient(135deg, #00f3ff 0%, #0066ff 100%);
+            color: #050510;
+            border: none;
+            padding: 15px 35px;
+            font-size: 1.2rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.6);
+            transition: transform 0.15s, box-shadow 0.15s;
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.9);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Ovládací prvky pod hrou */
+        #controls-info {
+            margin-top: 12px;
+            font-size: 0.95rem;
+            color: #94a3b8;
+            text-align: center;
+        }
+
+        /* Mobilní dotyková tlačítka (zobrazí se na menších obrazovkách) */
+        #mobile-controls {
+            display: none;
+            width: 100%;
+            max-width: 600px;
+            justify-content: space-between;
+            padding: 10px 20px;
+            margin-top: 5px;
+        }
+
+        .touch-btn {
+            background: rgba(0, 243, 255, 0.15);
+            border: 2px solid #00f3ff;
+            color: #00f3ff;
+            border-radius: 12px;
+            padding: 15px 25px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            touch-action: manipulation;
+        }
+
+        .touch-btn:active {
+            background: rgba(0, 243, 255, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            #game-wrapper {
+                height: 72vh;
+                border-radius: 0;
+                border-left: none;
+                border-right: none;
+            }
+            #mobile-controls {
+                display: flex;
+            }
+            h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <!-- Horní informační lišta -->
+        <div id="hud">
+            <div class="hud-item" id="score-display">Skóre: 0</div>
+            <button id="mute-btn" title="Zapnout/vypnout zvuk">🔊 Zvuk</button>
+            <div class="hud-item" id="lives-display">Životy: ❤️❤️❤️</div>
+        </div>
+
+        <!-- Herní plátno -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Úvodní obrazovka -->
+        <div id="start-screen" class="overlay">
+            <h1>Vesmírný Střelec</h1>
+            <p>Znič padající meteory dříve, než zasáhnou tvou loď nebo proletí dolů!</p>
+            <button class="btn" id="start-btn">Spustit hru</button>
+        </div>
+
+        <!-- Obrazovka konce hry -->
+        <div id="game-over-screen" class="overlay hidden">
+            <h2>Konec hry</h2>
+            <div class="final-score" id="final-score-text">Skóre: 0</div>
+            <button class="btn" id="restart-btn">Hrát znovu</button>
+        </div>
+    </div>
+
+    <!-- Nápověda k ovládání -->
+    <div id="controls-info">
+        Ovládání: Šipky / A, D a Mezerník (nebo dotykem / myší)
+    </div>
+
+    <!-- Dotykové ovládání pro mobily/tablety -->
+    <div id="mobile-controls">
+        <div>
+            <button class="touch-btn" id="btn-left">◀</button>
+            <button class="touch-btn" id="btn-right">▶</button>
+        </div>
+        <button class="touch-btn" id="btn-fire" style="border-color: #ff2a85; color: #ff2a85;">🔥 PAL</button>
+    </div>
+
+    <script>
+        // --- ZVUKOVÝ SYNTETIZÁTOR (Web Audio API bez externích souborů) ---
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playLaser() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(110, this.ctx.currentTime + 0.15);
+                
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+
+            playExplosion(size = 1) {
+                if (this.muted || !this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * (0.2 + size * 0.1);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(600, this.ctx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 0.3);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+
+            playHit() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.3);
+
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+        }
+
+        const sound = new SoundFX();
+
+        // --- HERNÍ PROMĚNNÉ A NASTAVENÍ ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('game-wrapper');
+
+        const scoreDisplay = document.getElementById('score-display');
+        const livesDisplay = document.getElementById('lives-display');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreText = document.getElementById('final-score-text');
+        const muteBtn = document.getElementById('mute-btn');
+
+        let gameState = 'START'; // START, PLAYING, GAMEOVER
+        let score = 0;
+        let lives = 3;
+        let difficultyMultiplier = 1;
+        let lastTime = 0;
+        let meteorSpawnTimer = 0;
+        let screenShake = 0;
+
+        // Vstupy hráče
+        const keys = {
+            ArrowLeft: false,
+            ArrowRight: false,
+            KeyA: false,
+            KeyD: false,
+            Space: false
+        };
+
+        // Herní objekty
+        let player = {
+            x: 0,
+            y: 0,
+            width: 44,
+            height: 48,
+            speed: 420, // pixely za sekundu
+            cooldown: 0,
+            invulnerable: 0
+        };
+
+        let lasers = [];
+        let meteors = [];
+        let particles = [];
+        let stars = [];
+
+        // --- PŘIZPŮSOBENÍ VELIKOSTI PLÁTNA ---
+        function resizeCanvas() {
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+            player.y = canvas.height - 65;
+            if (player.x === 0 || player.x > canvas.width) {
+                player.x = canvas.width / 2;
+            }
+            initStars();
+        }
+
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < 70; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2 + 0.5,
+                    speed: Math.random() * 40 + 15,
+                    alpha: Math.random() * 0.8 + 0.2
+                });
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // --- OVLÁDÁNÍ KLÁVESNICÍ ---
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.code)) {
+                keys[e.code] = true;
+                if (e.code === 'Space') e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.code)) {
+                keys[e.code] = false;
+            }
+        });
+
+        // --- OVLÁDÁNÍ MYŠÍ / DOTYKEM NA PLÁTNĚ ---
+        let pointerActive = false;
+        function handlePointerMove(clientX) {
+            if (gameState !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            const targetX = clientX - rect.left;
+            player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, targetX));
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState === 'PLAYING') {
+                pointerActive = true;
+                handlePointerMove(e.clientX);
+                shootLaser();
+            }
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (pointerActive) handlePointerMove(e.clientX);
+        });
+        window.addEventListener('mouseup', () => pointerActive = false);
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (gameState === 'PLAYING') {
+                pointerActive = true;
+                handlePointerMove(e.touches[0].clientX);
+                shootLaser();
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => {
+            if (pointerActive) handlePointerMove(e.touches[0].clientX);
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => pointerActive = false);
+
+        // Dotyková tlačítka pod hrou
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+        const btnFire = document.getElementById('btn-fire');
+
+        btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); keys.ArrowLeft = true; });
+        btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); keys.ArrowLeft = false; });
+        btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); keys.ArrowRight = true; });
+        btnRight.addEventListener('touchend', (e) => { e.preventDefault(); keys.ArrowRight = false; });
+        btnFire.addEventListener('touchstart', (e) => { e.preventDefault(); keys.Space = true; });
+        btnFire.addEventListener('touchend', (e) => { e.preventDefault(); keys.Space = false; });
+
+        // Ztlumení zvuku
+        muteBtn.addEventListener('click', () => {
+            sound.muted = !sound.muted;
+            muteBtn.textContent = sound.muted ? '🔇 Ztlumeno' : '🔊 Zvuk';
+        });
+
+        // --- HERNÍ LOGIKA ---
+        function startGame() {
+            sound.init();
+            score = 0;
+            lives = 3;
+            difficultyMultiplier = 1;
+            lasers = [];
+            meteors = [];
+            particles = [];
+            player.x = canvas.width / 2;
+            player.invulnerable = 0;
+            updateHUD();
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function endGame() {
+            gameState = 'GAMEOVER';
+            finalScoreText.textContent = `Skóre: ${score}`;
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function updateHUD() {
+            scoreDisplay.textContent = `Skóre: ${score}`;
+            let hearts = '';
+            for (let i = 0; i < lives; i++) hearts += '❤️';
+            livesDisplay.textContent = `Životy: ${hearts || '💔'}`;
+        }
+
+        function shootLaser() {
+            if (player.cooldown <= 0) {
+                lasers.push({
+                    x: player.x,
+                    y: player.y - 22,
+                    width: 4,
+                    height: 18,
+                    speed: 750
+                });
+                player.cooldown = 0.22; // prodleva mezi výstřely v sekundách
+                sound.playLaser();
+            }
+        }
+
+        function spawnMeteor() {
+            const radius = Math.random() * 20 + 16; // poloměr 16 až 36 px
+            const x = Math.random() * (canvas.width - radius * 2) + radius;
+            const speed = (Math.random() * 110 + 120) * difficultyMultiplier;
+            
+            // Generování nepravidelného tvaru asteroidu
+            const vertices = [];
+            const numPoints = 9;
+            for (let i = 0; i < numPoints; i++) {
+                const angle = (i / numPoints) * Math.PI * 2;
+                const variance = 0.75 + Math.random() * 0.4;
+                vertices.push({
+                    x: Math.cos(angle) * radius * variance,
+                    y: Math.sin(angle) * radius * variance
+                });
+            }
+
+            // Větší meteory mají více životů (1 nebo 2)
+            const hp = radius > 28 ? 2 : 1;
+
+            meteors.push({
+                x: x,
+                y: -radius,
+                radius: radius,
+                speed: speed,
+                rotation: 0,
+                rotSpeed: (Math.random() - 0.5) * 3,
+                vertices: vertices,
+                hp: hp,
+                maxHp: hp,
+                color: hp > 1 ? '#ff9900' : '#ff2a85'
+            });
+        }
+
+        function createExplosion(x, y, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 180 + 40;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    decay: Math.random() * 1.5 + 1.0,
+                    size: Math.random() * 3.5 + 1.5,
+                    color: color
+                });
+            }
+        }
+
+        function loseLife() {
+            if (player.invulnerable > 0) return;
+            lives--;
+            player.invulnerable = 1.5; // 1.5 sekundy nesmrtelnosti po zásahu
+            screenShake = 0.3;
+            sound.playHit();
+            createExplosion(player.x, player.y, '#00f3ff', 25);
+            updateHUD();
+
+            if (lives <= 0) {
+                endGame();
+            }
+        }
+
+        // --- AKTUALIZACE STAVU HRY ---
+        function update(dt) {
+            // Hvězdy na pozadí se pohybují stále
+            stars.forEach(star => {
+                star.y += star.speed * dt;
+                if (star.y > canvas.height) {
+                    star.y = 0;
+                    star.x = Math.random() * canvas.width;
+                }
+            });
+
+            if (gameState !== 'PLAYING') return;
+
+            // Zvyšování obtížnosti v čase
+            difficultyMultiplier = 1 + (score / 1500);
+
+            // Odpočet časovačů
+            if (player.cooldown > 0) player.cooldown -= dt;
+            if (player.invulnerable > 0) player.invulnerable -= dt;
+            if (screenShake > 0) screenShake -= dt;
+
+            // Pohyb hráče klávesnicí
+            if (keys.ArrowLeft || keys.KeyA) {
+                player.x -= player.speed * dt;
+            }
+            if (keys.ArrowRight || keys.KeyD) {
+                player.x += player.speed * dt;
+            }
+
+            // Omezení pohybu uvnitř obrazovky
+            const halfW = player.width / 2;
+            if (player.x < halfW) player.x = halfW;
+            if (player.x > canvas.width - halfW) player.x = canvas.width - halfW;
+
+            // Střelba mezerníkem nebo držením myši/dotyku
+            if (keys.Space || pointerActive) {
+                shootLaser();
+            }
+
+            // Aktualizace laserů
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                lasers[i].y -= lasers[i].speed * dt;
+                if (lasers[i].y < -20) {
+                    lasers.splice(i, 1);
+                }
+            }
+
+            // Generování meteorů
+            meteorSpawnTimer -= dt;
+            if (meteorSpawnTimer <= 0) {
+                spawnMeteor();
+                meteorSpawnTimer = Math.max(0.35, 1.1 / difficultyMultiplier);
+            }
+
+            // Aktualizace meteorů a kolize
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                const m = meteors[i];
+                m.y += m.speed * dt;
+                m.rotation += m.rotSpeed * dt;
+
+                // Kolize meteoru s hráčem
+                const dxPlayer = m.x - player.x;
+                const dyPlayer = m.y - player.y;
+                const distPlayer = Math.hypot(dxPlayer, dyPlayer);
+
+                if (distPlayer < m.radius + 18) {
+                    createExplosion(m.x, m.y, m.color, 20);
+                    meteors.splice(i, 1);
+                    loseLife();
+                    continue;
+                }
+
+                // Meteor proletěl spodním okrajem
+                if (m.y - m.radius > canvas.height) {
+                    meteors.splice(i, 1);
+                    loseLife();
+                    continue;
+                }
+
+                // Kolize laseru s meteorem
+                for (let j = lasers.length - 1; j >= 0; j--) {
+                    const l = lasers[j];
+                    const distLaser = Math.hypot(m.x - l.x, m.y - l.y);
+
+                    if (distLaser < m.radius + 5) {
+                        lasers.splice(j, 1);
+                        m.hp--;
+
+                        if (m.hp <= 0) {
+                            // Zničení meteoru
+                            score += m.maxHp * 10;
+                            updateHUD();
+                            createExplosion(m.x, m.y, m.color, 18);
+                            sound.playExplosion(m.radius / 25);
+                            meteors.splice(i, 1);
+                        } else {
+                            // Poškození velkého meteoru
+                            m.color = '#ff2a85';
+                            createExplosion(l.x, l.y, '#ffffff', 6);
+                            sound.playExplosion(0.4);
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // Aktualizace částic explozí
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= p.decay * dt;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        // --- VYKRESLOVÁNÍ ---
+        function draw() {
+            ctx.save();
+
+            // Otřes obrazovky při zásahu
+            if (screenShake > 0) {
+                const shakeX = (Math.random() - 0.5) * 12;
+                const shakeY = (Math.random() - 0.5) * 12;
+                ctx.translate(shakeX, shakeY);
+            }
+
+            // Vyčištění plátna
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Vykreslení hvězd
+            stars.forEach(star => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Vykreslení laserů
+            lasers.forEach(l => {
+                ctx.fillStyle = '#00f3ff';
+                ctx.shadowColor = '#00f3ff';
+                ctx.shadowBlur = 12;
+                ctx.fillRect(l.x - l.width / 2, l.y, l.width, l.height);
+                
+                // Bílý střed paprsku
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(l.x - 1, l.y + 2, 2, l.height - 4);
+            });
+            ctx.shadowBlur = 0;
+
+            // Vykreslení vesmírné lodi hráče (pokud není v pauze blikání po zásahu)
+            if (gameState !== 'GAMEOVER') {
+                const blink = player.invulnerable > 0 && Math.floor(player.invulnerable * 15) % 2 === 0;
+                if (!blink) {
+                    ctx.save();
+                    ctx.translate(player.x, player.y);
+
+                    // Plamen z trysek
+                    ctx.fillStyle = Math.random() > 0.5 ? '#ff9900' : '#ff2a85';
+                    ctx.beginPath();
+                    ctx.moveTo(-8, 18);
+                    ctx.lineTo(0, 28 + Math.random() * 10);
+                    ctx.lineTo(8, 18);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Trup lodi (neonový obrys + výplň)
+                    ctx.strokeStyle = '#00f3ff';
+                    ctx.lineWidth = 2.5;
+                    ctx.fillStyle = '#0a192f';
+                    ctx.shadowColor = '#00f3ff';
+                    ctx.shadowBlur = 15;
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, -24); // Špička
+                    ctx.lineTo(22, 20); // Pravé křídlo
+                    ctx.lineTo(8, 14);
+                    ctx.lineTo(0, 18);
+                    ctx.lineTo(-8, 14);
+                    ctx.lineTo(-22, 20); // Levé křídlo
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Kokpit
+                    ctx.fillStyle = '#00f3ff';
+                    ctx.beginPath();
+                    ctx.ellipse(0, -2, 4, 9, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            // Vykreslení meteorů
+            meteors.forEach(m => {
+                ctx.save();
+                ctx.translate(m.x, m.y);
+                ctx.rotate(m.rotation);
+
+                ctx.strokeStyle = m.color;
+                ctx.lineWidth = 2.5;
+                ctx.fillStyle = '#1a0b1c';
+                ctx.shadowColor = m.color;
+                ctx.shadowBlur = 12;
+
+                ctx.beginPath();
+                ctx.moveTo(m.vertices[0].x, m.vertices[0].y);
+                for (let i = 1; i < m.vertices.length; i++) {
+                    ctx.lineTo(m.vertices[i].x, m.vertices[i].y);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Kráter uvnitř meteoru
+                ctx.beginPath();
+                ctx.arc(-m.radius * 0.25, -m.radius * 0.2, m.radius * 0.2, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            });
+
+            // Vykreslení částic explozí
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // --- HLAVNÍ HERNÍ SMYČKA ---
+        function gameLoop(timestamp) {
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.1); // max 0.1s proti skokům při přepnutí okna
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Tlačítka pro spuštění a restart
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+        // Spuštění animace hvězd na úvodní obrazovce
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
